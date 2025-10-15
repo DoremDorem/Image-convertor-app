@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Simple Image Converter</title>
+  <!-- Load Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap');
+    body {
+      font-family: 'Inter', sans-serif;
+      /* Modern tech background with gradient overlay */
+      background-image: 
+        linear-gradient(rgba(0, 0, 0, 0.45), rgba(0, 0, 0, 0.45)),
+        url('https://images.unsplash.com/photo-1519389950473-47ba0277781c?q=80&w=2070&auto=format&fit=crop&ixlib=rb-4.0.3');
+      background-size: cover;
+      background-position: center;
+      background-attachment: fixed;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1.5rem;
+    }
+    .container-card {
+      max-width: 500px;
+      backdrop-filter: blur(10px);
+      background-color: rgba(255, 255, 255, 0.9);
+    }
+  </style>
+</head>
+<body>
+
+  <div id="app-container" class="container-card w-full shadow-2xl rounded-xl p-6 md:p-8 space-y-6">
+
+    <!-- Header -->
+    <header class="text-center space-y-2">
+      <h1 class="text-3xl font-extrabold text-indigo-700">🖼️ Image Convertor</h1>
+      <p class="text-gray-600">Just Change Image Format</p>
+    </header>
+
+    <!-- Input Section -->
+    <div class="space-y-4">
+      <!-- File Upload -->
+      <div>
+        <label for="imageFile" class="block text-sm font-medium text-gray-700 mb-1">1. Select Image (PNG, JPG, आदि)</label>
+        <input type="file" id="imageFile" accept="image/png, image/jpeg, image/webp"
+          class="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100 transition duration-150">
+      </div>
+
+      <!-- Output Format Selection -->
+      <div>
+        <label for="outputFormat" class="block text-sm font-medium text-gray-700 mb-1">2. Select New Format</label>
+        <select id="outputFormat"
+          class="mt-1 block w-full px-3 py-2 border border-gray-300 bg-white rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm">
+          <option value="image/png">PNG (उच्च गुणवत्ता, पारदर्शिता)</option>
+          <option value="image/jpeg">JPEG (छोटे साइज़, हानिपूर्ण)</option>
+          <option value="image/webp">WEBP (आधुनिक और कुशल)</option>
+        </select>
+      </div>
+
+      <!-- Quality Slider -->
+      <div id="qualityControl" class="hidden space-y-1">
+        <label for="quality" class="text-sm font-medium text-gray-700">
+          क्वालिटी (1-100): <span id="qualityValue" class="font-bold text-indigo-600">90</span>
+        </label>
+        <input type="range" id="quality" min="10" max="100" value="90" step="1"
+          class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer range-lg">
+      </div>
+
+      <!-- Convert Button -->
+      <button id="convertBtn" disabled
+        class="w-full bg-indigo-500 text-white py-3 rounded-lg font-semibold text-lg transition duration-200 ease-in-out hover:bg-indigo-600 disabled:opacity-50 disabled:cursor-not-allowed shadow-md hover:shadow-lg">
+        3. Convert Image
+      </button>
+    </div>
+
+    <!-- Status + Result -->
+    <div class="border-t pt-4 border-gray-200 space-y-3">
+      <p id="statusMessage" class="text-center text-sm text-gray-600">Select Your Image and Start</p>
+
+      <div id="result" class="hidden p-4 bg-green-50 border-l-4 border-green-500 rounded-lg text-center">
+        <a id="downloadLink" href="#" download="converted_image"
+           class="font-semibold text-green-700 hover:text-green-800 underline transition duration-150 text-base"></a>
+      </div>
+
+      <div id="errorBox" class="hidden p-3 bg-red-50 border-l-4 border-red-500 rounded-lg text-red-700 text-sm"></div>
+    </div>
+
+    <!-- Hidden Canvas -->
+    <canvas id="imageCanvas" class="hidden"></canvas>
+  </div>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      const fileInput = document.getElementById('imageFile');
+      const formatSelect = document.getElementById('outputFormat');
+      const convertBtn = document.getElementById('convertBtn');
+      const statusMessage = document.getElementById('statusMessage');
+      const resultDiv = document.getElementById('result');
+      const downloadLink = document.getElementById('downloadLink');
+      const errorBox = document.getElementById('errorBox');
+      const canvas = document.getElementById('imageCanvas');
+      const qualityControl = document.getElementById('qualityControl');
+      const qualityInput = document.getElementById('quality');
+      const qualityValueSpan = document.getElementById('qualityValue');
+      const ctx = canvas.getContext('2d');
+
+      const displayError = (message) => {
+        errorBox.textContent = `Error: ${message}`;
+        errorBox.classList.remove('hidden');
+        statusMessage.textContent = 'Error during conversion.';
+        resultDiv.classList.add('hidden');
+      };
+
+      const updateStatus = (message, isLoading = false) => {
+        statusMessage.textContent = message;
+        convertBtn.disabled = isLoading;
+        if (isLoading) {
+          convertBtn.classList.add('animate-pulse');
+          convertBtn.textContent = 'Converting...';
+        } else {
+          convertBtn.classList.remove('animate-pulse');
+          convertBtn.textContent = '3. Convert Image';
+        }
+      };
+
+      fileInput.addEventListener('change', () => {
+        errorBox.classList.add('hidden');
+        resultDiv.classList.add('hidden');
+        if (fileInput.files.length > 0) {
+          convertBtn.disabled = false;
+          updateStatus(`Image ready to convert: ${fileInput.files[0].name}`);
+        } else {
+          convertBtn.disabled = true;
+          updateStatus('Select Your Image and Start');
+        }
+      });
+
+      qualityInput.addEventListener('input', () => {
+        qualityValueSpan.textContent = qualityInput.value;
+      });
+
+      formatSelect.addEventListener('change', () => {
+        const mimeType = formatSelect.value;
+        if (mimeType === 'image/jpeg' || mimeType === 'image/webp') {
+          qualityControl.classList.remove('hidden');
+        } else {
+          qualityControl.classList.add('hidden');
+        }
+      });
+
+      const convertImage = () => {
+        const file = fileInput.files[0];
+        if (!file) {
+          displayError("Please select a file to convert.");
+          return;
+        }
+
+        updateStatus('Loading Image...', true);
+        errorBox.classList.add('hidden');
+        resultDiv.classList.add('hidden');
+
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          const img = new Image();
+          img.onload = () => {
+            try {
+              canvas.width = img.width;
+              canvas.height = img.height;
+              ctx.drawImage(img, 0, 0);
+
+              const mimeType = formatSelect.value;
+              const extension = mimeType.split('/')[1];
+              const quality = qualityInput.value / 100;
+
+              canvas.toBlob((blob) => {
+                updateStatus('Conversion Complete.');
+                if (!blob) {
+                  displayError("Could not convert image data to blob.");
+                  return;
+                }
+
+                const url = URL.createObjectURL(blob);
+                const newFileName = `converted_${Date.now()}.${extension}`;
+                downloadLink.href = url;
+                downloadLink.download = newFileName;
+                downloadLink.textContent = `Download: ${newFileName.toUpperCase()}`;
+                resultDiv.classList.remove('hidden');
+                setTimeout(() => URL.revokeObjectURL(url), 60000);
+              }, mimeType, quality);
+            } catch (error) {
+              displayError("Error in image processing (Canvas): " + error.message);
+            }
+          };
+          img.onerror = () => displayError("Could not load image.");
+          img.src = e.target.result;
+        };
+        reader.onerror = () => displayError("Error reading file.");
+        reader.readAsDataURL(file);
+      };
+
+      convertBtn.addEventListener('click', convertImage);
+    });
+  </script>
+</body>
+</html>
